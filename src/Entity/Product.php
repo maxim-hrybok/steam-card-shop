@@ -35,13 +35,13 @@ class Product
     private ?int $priceCents = null;
 
     #[ORM\Column]
-    private ?int $abailableStock = 0;
+    private ?int $availableStock = 0;
 
     #[ORM\Column]
     private ?bool $isActive = true;
 
     #[ORM\Column]
-    private ?\DateTimeImmutable $cratedAt = null;
+    private ?\DateTimeImmutable $createdAt = null;
 
     public function getId(): ?int
     {
@@ -120,14 +120,14 @@ class Product
         return $this;
     }
 
-    public function getAbailableStock(): ?int
+    public function getAvailableStock(): ?int
     {
-        return $this->abailableStock;
+        return $this->availableStock;
     }
 
-    public function setAbailableStock(int $abailableStock): static
+    public function setAvailableStock(int $availableStock): static
     {
-        $this->abailableStock = $abailableStock;
+        $this->availableStock = $availableStock;
 
         return $this;
     }
@@ -144,14 +144,14 @@ class Product
         return $this;
     }
 
-    public function getCratedAt(): ?\DateTimeImmutable
+    public function getcreatedAt(): ?\DateTimeImmutable
     {
-        return $this->cratedAt;
+        return $this->createdAt;
     }
 
-    public function setCratedAt(\DateTimeImmutable $cratedAt): static
+    public function setcreatedAt(\DateTimeImmutable $createdAt): static
     {
-        $this->cratedAt = $cratedAt;
+        $this->createdAt = $createdAt;
 
         return $this;
     }

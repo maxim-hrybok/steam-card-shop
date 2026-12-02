@@ -9,6 +9,7 @@ use Doctrine\ORM\Mapping as ORM;
 
 #[ORM\Entity(repositoryClass: ActivationKeyRepository::class)]
 #[ORM\Table(name: 'activation_keys')]
+#[ORM\Index(name: 'idx_keys_avail', columns: ['product_id'], options: ['where' => "status = 'AVAILABLE'"])]
 class ActivationKey
 {
     #[ORM\Id]
@@ -20,7 +21,8 @@ class ActivationKey
     #[ORM\JoinColumn(nullable: false)]
     private ?Product $product = null;
 
-    #[ORM\OneToOne]
+    // ManyToOne allows a single OrderItem (quantity > 1) to hold multiple  activation keys
+    #[ORM\ManyToOne(targetEntity: OrderItem::class)]
     #[ORM\JoinColumn(nullable: true)]
     private ?OrderItem $orderItem = null;
 
