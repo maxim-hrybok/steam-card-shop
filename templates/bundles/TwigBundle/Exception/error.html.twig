@@ -1,0 +1,22 @@
+{% extends 'base.html.twig' %}
+
+{% block title %}Error {{ status_code }} — Steam Card Shop{% endblock %}
+
+{% block body %}
+<div class="container-narrow">
+    <div class="box">
+        <div class="alert alert-error" style="margin-bottom: 18px;">
+            <strong>HTTP {{ status_code }} — {{ status_text }}</strong>
+        </div>
+
+        <h1 style="font-size: 22px; margin-bottom: 10px;">Something went wrong</h1>
+        <p style="font-size: 14px; color: #94a3b8; margin-bottom: 22px;">
+            The requested page could not be found or an unexpected error occurred.
+        </p>
+
+        <div class="actions">
+            <a href="{{ path('app_storefront') }}" class="btn btn-primary">Return to Storefront</a>
+        </div>
+    </div>
+</div>
+{% endblock %}  

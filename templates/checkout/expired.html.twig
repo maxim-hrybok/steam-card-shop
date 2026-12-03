@@ -1,0 +1,25 @@
+{% extends 'base.html.twig' %}
+
+{% block title %}Link Expired — Steam Card Shop{% endblock %}
+
+{% block body %}
+<div class="container-narrow">
+    <div class="box">
+        <div class="alert alert-error" style="margin-bottom: 18px;">
+            <strong>403 Forbidden — Confirmation Link Expired</strong>
+        </div>
+
+        <h1 style="font-size: 22px; margin-bottom: 10px;">This order confirmation link has expired</h1>
+        <p style="font-size: 14px; color: #94a3b8; margin-bottom: 14px;">
+            For security reasons, direct web access to decrypted activation keys is limited to <strong>30 minutes</strong> after payment confirmation (Requirement NFR-04).
+        </p>
+        <p style="font-size: 14px; color: #94a3b8; margin-bottom: 22px;">
+            Don't worry — a permanent copy of your Steam activation key(s) and your official PDF receipt were already sent to your verified email address.
+        </p>
+
+        <div class="actions">
+            <a href="{{ path('app_storefront') }}" class="btn btn-primary">Back to Catalog</a>
+        </div>
+    </div>
+</div>
+{% endblock %}

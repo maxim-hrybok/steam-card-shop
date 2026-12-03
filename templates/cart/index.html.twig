@@ -1,0 +1,100 @@
+{% extends 'base.html.twig' %}
+
+{% block title %}Shopping Cart — Steam Card Shop{% endblock %}
+
+{% block header_actions %}
+    <a href="{{ path('app_storefront') }}" class="btn">Back to Catalog</a>
+{% endblock %}
+
+{% block body %}
+<div class="container-narrow">
+    <h1 style="font-size: 24px; margin-bottom: 20px;">Shopping Cart &amp; Checkout</h1>
+
+    {% for message in app.flashes('error') %}
+        <div class="alert alert-error">{{ message }}</div>
+    {% endfor %}
+    {% for message in app.flashes('success') %}
+        <div class="alert alert-success">{{ message }}</div>
+    {% endfor %}
+
+    {% if items is empty %}
+        <div class="box">
+            <p style="color: #94a3b8;">Your cart is empty.</p>
+            <a href="{{ path('app_storefront') }}" class="btn btn-primary" style="margin-top: 12px;">Browse Games</a>
+        </div>
+    {% else %}
+        <div class="box">
+            <table>
+                <thead>
+                    <tr>
+                        <th>Product</th>
+                        <th>Unit Price</th>
+                        <th>Quantity</th>
+                        <th>Subtotal</th>
+                        <th></th>
+                    </tr>
+                </thead>
+                <tbody>
+                    {% for item in items %}
+                        <tr>
+                            <td>
+                                <strong>{{ item.product.title }}</strong><br>
+                                <small style="color: #94a3b8;">{{ item.product.platform }} ({{ item.product.availableStock }} in stock)</small>
+                            </td>
+                            <td>${{ (item.product.priceCents / 100)|number_format(2, '.', '') }}</td>
+                            <td>
+                                <form method="post" action="{{ path('app_cart_update', {id: item.product.id}) }}" class="qty-form">
+                                    <input type="number" name="quantity" value="{{ item.quantity }}" min="1" max="{{ item.product.availableStock }}" class="qty-input">
+                                    <button type="submit" class="btn">Update</button>
+                                </form>
+                            </td>
+                            <td>${{ (item.lineTotalCents / 100)|number_format(2, '.', '') }}</td>
+                            <td>
+                                <form method="post" action="{{ path('app_cart_update', {id: item.product.id}) }}">
+                                    <input type="hidden" name="quantity" value="0">
+                                    <button type="submit" class="btn btn-danger">Remove</button>
+                                </form>
+                            </td>
+                        </tr>
+                    {% endfor %}
+                </tbody>
+            </table>
+
+            <div class="total-row">
+                <span>Total:</span>
+                <span>${{ (totalCents / 100)|number_format(2, '.', '') }}</span>
+            </div>
+        </div>
+
+        <div class="box">
+            <h2 style="font-size: 18px; margin-bottom: 8px;">Step 1: Verify Your Email (No Account Needed)</h2>
+            <p style="font-size: 13px; color: #94a3b8; margin-bottom: 14px;">
+                We will send your Steam activation keys and PDF receipt to this verified email address.
+            </p>
+
+            {% if otpVerified %}
+                <div style="margin-bottom: 14px;">
+                    <span class="verified-badge">Verified: {{ otpEmail }}</span>
+                </div>
+                <form method="post" action="{{ path('app_checkout_reserve') }}">
+                    <button type="submit" class="btn btn-primary">
+                        Reserve Keys (15 min) &amp; Proceed to Payment
+                    </button>
+                </form>
+            {% else %}
+                <form method="post" action="{{ path('app_cart_otp_send') }}" class="form-row">
+                    <input type="email" name="email" value="{{ otpEmail }}" required placeholder="Enter your email (e.g. student@example.com)" class="text-input">
+                    <button type="submit" class="btn btn-primary">Send 6-Digit Code</button>
+                </form>
+
+                {% if otpEmail %}
+                    <form method="post" action="{{ path('app_cart_otp_verify') }}" class="form-row" style="margin-top: 14px;">
+                        <input type="text" name="code" required maxlength="6" placeholder="Enter 6-digit code from Mailpit" class="text-input">
+                        <button type="submit" class="btn btn-primary">Verify Code</button>
+                    </form>
+                {% endif %}
+            {% endif %}
+        </div>
+    {% endif %}
+</div>
+{% endblock %}

@@ -25,7 +25,6 @@ services:
   worker:
     build:
       context: ./docker/php
-    # До установки Symfony контейнер не будет падать, а после — запустит консьюмер
     command: sh -c "if [ -f bin/console ]; then php bin/console messenger:consume async --time-limit=3600 -vv; else echo 'Waiting for Symfony install...' && sleep infinity; fi"
     restart: unless-stopped
     volumes:
@@ -74,7 +73,7 @@ services:
     image: axllent/mailpit:latest
     ports:
       - "1025:1025" # SMTP
-      - "8025:8025" # Web UI для просмотра писем
+      - "8025:8025" # Web UI for viewing emails
 
 volumes:
   pg_data:

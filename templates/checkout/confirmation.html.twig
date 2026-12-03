@@ -1,0 +1,53 @@
+{% extends 'base.html.twig' %}
+
+{% block title %}Order Confirmed — Steam Card Shop{% endblock %}
+
+{% block body %}
+<div class="container-narrow">
+    {% for message in app.flashes('success') %}
+        <div class="alert alert-success">{{ message }}</div>
+    {% endfor %}
+
+    <div class="box">
+        <h1 style="font-size: 22px; color: #4ade80; margin-bottom: 6px;">Payment Confirmed &amp; Keys Delivered!</h1>
+        <p style="font-size: 14px; color: #94a3b8; margin-bottom: 16px;">
+            Order <code>{{ order.id }}</code> — A copy of your keys and your PDF receipt have been emailed to <strong>{{ order.customerEmail }}</strong>.
+            This confirmation page remains accessible until
+            <strong id="expiry-time" data-utc="{{ order.accessTokenExpiresAt|date('c') }}">{{ order.accessTokenExpiresAt|date('H:i:s') }} UTC</strong>
+            (30-minute security limit).
+        </p>
+
+        {% for item in deliveredItems %}
+            <div class="key-card">
+                <div style="display: flex; justify-content: space-between;">
+                    <strong>{{ item.product.title }} ({{ item.product.platform }})</strong>
+                    <span>Qty: {{ item.quantity }} — ${{ ((item.unitPriceCents * item.quantity) / 100)|number_format(2, '.', '') }}</span>
+                </div>
+                <div>
+                    {% for key in item.keys %}
+                        <span class="key-value">{{ key }}</span>
+                    {% endfor %}
+                </div>
+            </div>
+        {% endfor %}
+
+        <div class="actions">
+            <a href="{{ path('app_order_receipt_pdf', {id: order.id, token: rawToken}) }}" class="btn btn-primary">
+                Download PDF Receipt
+            </a>
+            <a href="{{ path('app_storefront') }}" class="btn">Continue Shopping</a>
+        </div>
+    </div>
+</div>
+{% endblock %}
+
+{% block javascripts %}
+<script>
+    // Convert UTC expiry timestamp to the customer's local browser timezone
+    const expiryEl = document.getElementById('expiry-time');
+    if (expiryEl && expiryEl.dataset.utc) {
+        const localDate = new Date(expiryEl.dataset.utc);
+        expiryEl.textContent = localDate.toLocaleTimeString([], { hour: '2-digit', minute: '2-digit', second: '2-digit' });
+    }
+</script>
+{% endblock %}

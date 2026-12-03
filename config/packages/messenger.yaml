@@ -16,6 +16,8 @@ framework:
         routing:
             #Send search index updates to the async queue
             App\Message\SyncProductIndexMessage: async
+            App\Message\ReleaseExpiredReservationMessage: async
+            App\Message\OrderPaidMessage: async
 
 # when@test:
 #    framework:

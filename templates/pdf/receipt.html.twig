@@ -1,0 +1,61 @@
+<!DOCTYPE html>
+<html>
+<head>
+    <meta charset="UTF-8">
+    <style>
+        body { font-family: DejaVu Sans, sans-serif; font-size: 13px; color: #1e293b; }
+        .header { border-bottom: 2px solid #0f172a; padding-bottom: 12px; margin-bottom: 20px; }
+        .title { font-size: 20px; font-weight: bold; color: #0f172a; }
+        .meta { margin-bottom: 20px; line-height: 1.6; }
+        table { width: 100%; border-collapse: collapse; margin-bottom: 20px; }
+        th, td { border: 1px solid #cbd5e1; padding: 8px 10px; text-align: left; }
+        th { background-color: #f1f5f9; }
+        .total { text-align: right; font-size: 16px; font-weight: bold; }
+        .footer { margin-top: 30px; font-size: 11px; color: #64748b; }
+    </style>
+</head>
+<body>
+    <div class="header">
+        <div class="title">Steam Card Shop — Official Payment Receipt</div>
+        <div>Digital Activation Keys Store</div>
+    </div>
+
+    <div class="meta">
+        <strong>Order ID:</strong> {{ order.id }}<br>
+        <strong>Customer Email:</strong> {{ order.customerEmail }}<br>
+        <strong>Order Date (UTC):</strong> {{ order.createdAt|date('Y-m-d H:i:s') }}<br>
+        <strong>Status:</strong> {{ order.status.value }}
+    </div>
+
+    <table>
+        <thead>
+            <tr>
+                <th>Product</th>
+                <th>Platform</th>
+                <th>Qty</th>
+                <th>Unit Price</th>
+                <th>Subtotal</th>
+            </tr>
+        </thead>
+        <tbody>
+            {% for line in lines %}
+                <tr>
+                    <td>{{ line.title }}</td>
+                    <td>{{ line.platform }}</td>
+                    <td>{{ line.quantity }}</td>
+                    <td>${{ (line.unitPriceCents / 100)|number_format(2, '.', '') }}</td>
+                    <td>${{ (line.subtotalCents / 100)|number_format(2, '.', '') }}</td>
+                </tr>
+            {% endfor %}
+        </tbody>
+    </table>
+
+    <div class="total">
+        Total Paid: ${{ (order.totalCents / 100)|number_format(2, '.', '') }} USD
+    </div>
+
+    <div class="footer">
+        Note: For security reasons, activation keys are omitted from this PDF receipt and delivered separately.
+    </div>
+</body>
+</html> 

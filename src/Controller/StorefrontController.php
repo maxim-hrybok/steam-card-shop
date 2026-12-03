@@ -2,8 +2,8 @@
 
 namespace App\Controller;
 
+use App\Repository\ProductRepository;
 use App\Service\MeilisearchService;
-use Doctrine\ORM\EntityManagerInterface;
 use Symfony\Bundle\FrameworkBundle\Controller\AbstractController;
 use Symfony\Component\HttpFoundation\JsonResponse;
 use Symfony\Component\HttpFoundation\Request;
@@ -19,7 +19,7 @@ class StorefrontController extends AbstractController
     }
 
     /**
-     * Fast full-text search endpoint powered by Meilisearch
+     * Fast full-text search endpoint powered by Meilisearch (NFR-01).
      */
     #[Route('/api/search', name: 'app_api_search', methods: ['GET'])]
     public function searchMeilisearch(Request $request, MeilisearchService $meilisearch): JsonResponse
@@ -33,15 +33,12 @@ class StorefrontController extends AbstractController
         $maxPrice = $request->query->get('max_price');
         $sort = trim((string) $request->query->get('sort', ''));
 
-        // Build Meilisearch filter list safely
         $filters = [];
         if ($category !== '') {
-            $safeCategory = str_replace('"', '', $category);
-            $filters[] = sprintf('category_slug = "%s"', $safeCategory);
+            $filters[] = sprintf('category_slug = "%s"', str_replace('"', '', $category));
         }
         if ($platform !== '') {
-            $safePlatform = str_replace('"', '', $platform);
-            $filters[] = sprintf('platform = "%s"', $safePlatform);
+            $filters[] = sprintf('platform = "%s"', str_replace('"', '', $platform));
         }
         if ($inStock) {
             $filters[] = 'in_stock = true';
@@ -50,7 +47,6 @@ class StorefrontController extends AbstractController
             $filters[] = sprintf('price <= %.2f', (float) $maxPrice);
         }
 
-        // Allow only whitelisted sort options
         $allowedSorts = ['price:asc', 'price:desc', 'created_at:desc'];
         $safeSort = in_array($sort, $allowedSorts, true) ? $sort : null;
 
@@ -69,10 +65,10 @@ class StorefrontController extends AbstractController
     }
 
     /**
-     * Baseline relational search using SQL ILIKE '%keyword%' for Chapter 4 benchmarking.
+     * Baseline relational search delegating SQL query execution to ProductRepository.
      */
     #[Route('/api/search-sql', name: 'app_api_search_sql', methods: ['GET'])]
-    public function searchSqlBaseline(Request $request, EntityManagerInterface $entityManager): JsonResponse
+    public function searchSqlBaseline(Request $request, ProductRepository $productRepository): JsonResponse
     {
         $startTime = microtime(true);
 
@@ -80,86 +76,28 @@ class StorefrontController extends AbstractController
         $category = trim((string) $request->query->get('category', ''));
         $platform = trim((string) $request->query->get('platform', ''));
         $inStock = $request->query->getBoolean('in_stock', false);
-        $maxPrice = $request->query->get('max_price');
+        $maxPriceRaw = $request->query->get('max_price');
+        $maxPrice = ($maxPriceRaw !== null && $maxPriceRaw !== '' && is_numeric($maxPriceRaw))
+            ? (float) $maxPriceRaw
+            : null;
         $sort = trim((string) $request->query->get('sort', ''));
 
-        $where = ['p.is_active = TRUE'];
-        $params = [];
-
-        // Leading-wildcard LIKE forces a sequential scan on PostgreSQL (baseline for NFR-01)
-        if ($query !== '') {
-            $where[] = '(p.title ILIKE :pattern OR p.description ILIKE :pattern OR p.platform ILIKE :pattern)'; // ILIKE is case-insensitive in PostgreSQL
-            $params['pattern'] = '%' . $query . '%';
-        }
-        if ($category !== '') {
-            $where[] = 'c.slug = :category';
-            $params['category'] = $category;
-        }
-        if ($platform !== '') {
-            $where[] = 'p.platform = :platform';
-            $params['platform'] = $platform;
-        }
-        if ($inStock) {
-            $where[] = 'p.available_stock > 0';
-        }
-        if ($maxPrice !== null && $maxPrice !== '' && is_numeric($maxPrice)) {
-            $where[] = 'p.price_cents <= :maxPriceCents';
-            $params['maxPriceCents'] = (int) round(((float) $maxPrice) * 100);
-        }
-
-        $orderBy = match ($sort) {
-            'price:asc' => 'p.price_cents ASC',
-            'price:desc' => 'p.price_cents DESC',
-            default => 'p.id ASC',
-        };
-
-        $whereSql = implode(' AND ', $where);
-        $connection = $entityManager->getConnection();
-
-        // Count total matching rows
-        $totalHits = (int) $connection->fetchOne(
-            "SELECT COUNT(*) FROM products p JOIN categories c ON c.id = p.category_id WHERE {$whereSql}",
-            $params
+        $result = $productRepository->searchBySqlLike(
+            $query,
+            $category,
+            $platform,
+            $inStock,
+            $maxPrice,
+            $sort,
+            limit: 24
         );
-
-        // Fetch first 24 products
-        $rows = $connection->fetchAllAssociative(
-            "SELECT p.id, p.slug, p.title, p.description, p.platform, p.price_cents, p.available_stock,
-                    c.slug AS category_slug, c.name AS category_name
-             FROM products p
-             JOIN categories c ON c.id = p.category_id
-             WHERE {$whereSql}
-             ORDER BY {$orderBy}
-             LIMIT 24",
-            $params
-        );
-
-        $hits = [];
-        foreach ($rows as $row) {
-            $stock = (int) $row['available_stock'];
-            $priceCents = (int) $row['price_cents'];
-            $hits[] = [
-                'id' => (int) $row['id'],
-                'slug' => $row['slug'],
-                'title' => $row['title'],
-                'description' => $row['description'],
-                'platform' => $row['platform'],
-                'category_slug' => $row['category_slug'],
-                'category_name' => $row['category_name'],
-                'price_cents' => $priceCents,
-                'price' => round($priceCents / 100, 2),
-                'available_stock' => $stock,
-                'in_stock' => $stock > 0,
-            ];
-        }
-
         $elapsedMs = round((microtime(true) - $startTime) * 1000, 2);
 
         return $this->json([
             'engine' => 'sql_like',
             'query' => $query,
-            'hits' => $hits,
-            'totalHits' => $totalHits,
+            'hits' => $result['hits'],
+            'totalHits' => $result['totalHits'],
             'facets' => [],
             'engineTimeMs' => $elapsedMs,
             'totalTimeMs' => $elapsedMs,
