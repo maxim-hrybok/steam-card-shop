@@ -1,0 +1,65 @@
+{% extends 'base.html.twig' %}
+
+{% block title %}Order Payment — Steam Card Shop{% endblock %}
+
+{% block body %}
+<div class="container-narrow">
+    {% for message in app.flashes('error') %}
+        <div class="alert alert-error">{{ message }}</div>
+    {% endfor %}
+    {% for message in app.flashes('success') %}
+        <div class="alert alert-success">{{ message }}</div>
+    {% endfor %}
+    {% for message in app.flashes('info') %}
+        <div class="alert alert-info">{{ message }}</div>
+    {% endfor %}
+
+    <div class="box">
+        <h1 style="font-size: 22px; margin-bottom: 8px;">External Payment Gateway (Simulator)</h1>
+        <p style="font-size: 14px; color: #94a3b8; margin-bottom: 20px;">
+            Your activation keys are reserved for 15 minutes while awaiting payment confirmation.
+        </p>
+
+        <div class="row">
+            <span class="label">Order ID (UUIDv4):</span>
+            <code>{{ order.id }}</code>
+        </div>
+        <div class="row">
+            <span class="label">Verified Email:</span>
+            <strong>{{ order.customerEmail }}</strong>
+        </div>
+        <div class="row">
+            <span class="label">Status:</span>
+            <span class="badge {{ order.status.value|lower }}">{{ order.status.value }}</span>
+        </div>
+        <div class="row" style="border-bottom: none;">
+            <span class="label">Amount Due:</span>
+            <strong style="font-size: 20px;">${{ (order.totalCents / 100)|number_format(2, '.', '') }}</strong>
+        </div>
+
+        {% if order.status.value in ['PENDING_PAYMENT', 'EXPIRED'] %}
+            <div class="actions">
+                <form method="post" action="{{ path('app_payment_simulate_pay', {id: order.id}) }}">
+                    <input type="hidden" name="token" value="{{ rawToken }}">
+                    <button type="submit" class="btn btn-primary">
+                        {{ order.status.value == 'EXPIRED' ? 'Simulate Late Payment Webhook' : 'Simulate Successful Payment' }}
+                    </button>
+                </form>
+
+                {% if order.status.value == 'PENDING_PAYMENT' %}
+                    <form method="post" action="{{ path('app_payment_simulate_expire', {id: order.id}) }}">
+                        <input type="hidden" name="token" value="{{ rawToken }}">
+                        <button type="submit" class="btn btn-secondary">
+                            Simulate 15-Min Timeout (Release Keys)
+                        </button>
+                    </form>
+                {% endif %}
+            </div>
+        {% else %}
+            <div class="actions">
+                <a href="{{ path('app_storefront') }}" class="btn btn-secondary">Back to Catalog</a>
+            </div>
+        {% endif %}
+    </div>
+</div>
+{% endblock %}

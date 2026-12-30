@@ -1,0 +1,232 @@
+{% extends 'base.html.twig' %}
+
+{% block title %}Steam Card Shop — Instant Digital Keys{% endblock %}
+
+{% block header_actions %}
+    <a href="{{ path('app_cart') }}" class="cart-pill" id="cart-link">Cart (0)</a>
+{% endblock %}
+
+{% block body %}
+<div class="container">
+    <div class="search-bar">
+        <input
+            type="text"
+            id="search-input"
+            class="search-input"
+            placeholder="Search 10,000+ games & gift cards (try a typo like 'Cybrpunk' or 'Witchr')..."
+            autocomplete="off"
+        >
+        <div class="engine-switch" title="Switch search backend to compare speed and typo tolerance">
+            <button type="button" id="btn-meili" class="active">Meilisearch (FTS)</button>
+            <button type="button" id="btn-sql">PostgreSQL (SQL LIKE)</button>
+        </div>
+    </div>
+
+    <div class="layout">
+        <aside class="sidebar">
+            <div class="filter-group">
+                <label for="filter-category">Category</label>
+                <select id="filter-category">
+                    <option value="">All Categories</option>
+                    <option value="action">Action</option>
+                    <option value="rpg">RPG</option>
+                    <option value="strategy">Strategy</option>
+                    <option value="indie">Indie</option>
+                    <option value="wallet-cards">Steam Wallet Cards</option>
+                </select>
+            </div>
+
+            <div class="filter-group">
+                <label for="filter-platform">Platform</label>
+                <select id="filter-platform">
+                    <option value="">All Platforms</option>
+                    <option value="Steam">Steam</option>
+                    <option value="Steam Global">Steam Global</option>
+                    <option value="GOG">GOG</option>
+                    <option value="Epic Games">Epic Games</option>
+                </select>
+            </div>
+
+            <div class="filter-group">
+                <label for="filter-price">Max Price ($)</label>
+                <input type="number" id="filter-price" min="1" max="200" placeholder="e.g. 30">
+            </div>
+
+            <div class="filter-group">
+                <label for="filter-sort">Sort By</label>
+                <select id="filter-sort">
+                    <option value="">Relevance (Default)</option>
+                    <option value="price:asc">Price: Low to High</option>
+                    <option value="price:desc">Price: High to Low</option>
+                </select>
+            </div>
+
+            <div class="filter-group">
+                <label class="checkbox-row">
+                    <input type="checkbox" id="filter-instock" checked>
+                    <span>In stock only</span>
+                </label>
+            </div>
+
+            <button type="button" id="btn-reset" class="reset-btn">Reset Filters</button>
+        </aside>
+
+        <main>
+            <div class="stats-bar">
+                <div id="results-count">Loading catalog...</div>
+                <div id="speed-badge" class="speed-badge">...</div>
+            </div>
+            <div id="products-grid" class="grid"></div>
+        </main>
+    </div>
+</div>
+{% endblock %}
+
+{% block javascripts %}
+<script>
+    const searchInput = document.getElementById('search-input');
+    const categorySelect = document.getElementById('filter-category');
+    const platformSelect = document.getElementById('filter-platform');
+    const maxPriceInput = document.getElementById('filter-price');
+    const sortSelect = document.getElementById('filter-sort');
+    const inStockCheckbox = document.getElementById('filter-instock');
+    const btnMeili = document.getElementById('btn-meili');
+    const btnSql = document.getElementById('btn-sql');
+    const btnReset = document.getElementById('btn-reset');
+    const resultsCount = document.getElementById('results-count');
+    const speedBadge = document.getElementById('speed-badge');
+    const productsGrid = document.getElementById('products-grid');
+    const cartLink = document.getElementById('cart-link');
+
+    let activeEngine = 'meilisearch';
+    let debounceTimer = null;
+
+    function escapeHtml(text) {
+        const div = document.createElement('div');
+        div.textContent = text ?? '';
+        return div.innerHTML;
+    }
+
+    async function refreshCartCount() {
+        const res = await fetch('/api/cart/summary');
+        const data = await res.json();
+        cartLink.textContent = `Cart (${data.totalItems})`;
+    }
+
+    async function runSearch() {
+        const params = new URLSearchParams();
+        if (searchInput.value.trim() !== '') params.set('q', searchInput.value.trim());
+        if (categorySelect.value !== '') params.set('category', categorySelect.value);
+        if (platformSelect.value !== '') params.set('platform', platformSelect.value);
+        if (maxPriceInput.value !== '') params.set('max_price', maxPriceInput.value);
+        if (sortSelect.value !== '') params.set('sort', sortSelect.value);
+        if (inStockCheckbox.checked) params.set('in_stock', '1');
+
+        const endpoint = activeEngine === 'meilisearch' ? '/api/search' : '/api/search-sql';
+
+        try {
+            const response = await fetch(`${endpoint}?${params.toString()}`);
+            const data = await response.json();
+
+            resultsCount.textContent = `Showing ${data.hits.length} of ${data.totalHits} products`;
+
+            if (activeEngine === 'meilisearch') {
+                speedBadge.className = 'speed-badge';
+                speedBadge.textContent = `Meilisearch: ${data.engineTimeMs} ms (HTTP total: ${data.totalTimeMs} ms)`;
+            } else {
+                speedBadge.className = 'speed-badge sql';
+                speedBadge.textContent = `PostgreSQL LIKE: ${data.totalTimeMs} ms`;
+            }
+
+            if (data.hits.length === 0) {
+                productsGrid.innerHTML = '<div class="empty">No products matched your search.</div>';
+                return;
+            }
+
+            productsGrid.innerHTML = data.hits.map(item => `
+                <article class="card">
+                    <div>
+                        <div class="card-meta">
+                            <span class="tag">${escapeHtml(item.platform)}</span>
+                            <span>${escapeHtml(item.category_name)}</span>
+                        </div>
+                        <h3 class="card-title">${escapeHtml(item.title)}</h3>
+                        <p class="card-desc">${escapeHtml(item.description)}</p>
+                    </div>
+                    <div class="card-footer">
+                        <div>
+                            <div class="price">$${Number(item.price).toFixed(2)}</div>
+                            <div class="${item.in_stock ? 'stock-ok' : 'stock-out'}">
+                                ${item.in_stock ? `${item.available_stock} keys in stock` : 'Out of stock'}
+                            </div>
+                        </div>
+                        <button class="buy-btn" ${item.in_stock ? '' : 'disabled'} data-product-id="${item.id}">
+                            ${item.in_stock ? 'Add to Cart' : 'Sold Out'}
+                        </button>
+                    </div>
+                </article>
+            `).join('');
+        } catch (err) {
+            resultsCount.textContent = 'Search request failed.';
+            console.error(err);
+        }
+    }
+
+    function scheduleSearch() {
+        clearTimeout(debounceTimer);
+        debounceTimer = setTimeout(runSearch, 150);
+    }
+
+    productsGrid.addEventListener('click', async (event) => {
+        const btn = event.target.closest('.buy-btn');
+        if (!btn || btn.disabled) return;
+
+        const productId = btn.dataset.productId;
+        const res = await fetch(`/api/cart/add/${productId}`, { method: 'POST' });
+        const data = await res.json();
+
+        if (!res.ok) {
+            alert(data.error || 'Could not add item to cart.');
+            return;
+        }
+
+        cartLink.textContent = `Cart (${data.totalItems})`;
+        btn.textContent = 'Added!';
+        setTimeout(() => { btn.textContent = 'Add to Cart'; }, 800);
+    });
+
+    searchInput.addEventListener('input', scheduleSearch);
+    maxPriceInput.addEventListener('input', scheduleSearch);
+    categorySelect.addEventListener('change', runSearch);
+    platformSelect.addEventListener('change', runSearch);
+    sortSelect.addEventListener('change', runSearch);
+    inStockCheckbox.addEventListener('change', runSearch);
+
+    btnMeili.addEventListener('click', () => {
+        activeEngine = 'meilisearch';
+        btnMeili.classList.add('active');
+        btnSql.classList.remove('active');
+        runSearch();
+    });
+
+    btnSql.addEventListener('click', () => {
+        activeEngine = 'sql_like';
+        btnSql.classList.add('active');
+        btnMeili.classList.remove('active');
+        runSearch();
+    });
+
+    btnReset.addEventListener('click', () => {
+        searchInput.value = '';
+        categorySelect.value = '';
+        platformSelect.value = '';
+        maxPriceInput.value = '';
+        sortSelect.value = '';
+        inStockCheckbox.checked = true;
+        runSearch();
+    });
+
+    refreshCartCount();
+    runSearch();
+</script>
+{% endblock %}
